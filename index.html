@@ -686,5 +686,48 @@
   });
 </script>
 
+<!-- Rastreio de origem (11/12/2026): lê UTM / gclid / de onde a pessoa veio, guarda por 30 dias
+     e coloca um código no fim da mensagem do WhatsApp, ex.: "(cód. IG-ST natal)". O CRM lê o código. -->
+<script>
+(function(){
+  var MARCA='W'; // W = willsu.com.br | RV = Revitaliza
+  var K='willsu_origem', DIA=864e5;
+  function ler(){try{var o=JSON.parse(localStorage.getItem(K)||'null');if(o&&Date.now()-o.t<30*DIA)return o;}catch(e){}return null;}
+  function guardar(o){try{localStorage.setItem(K,JSON.stringify(o));}catch(e){}}
+  var p=new URLSearchParams(location.search);
+  var src=(p.get('utm_source')||'').toLowerCase(), med=(p.get('utm_medium')||'').toLowerCase();
+  var cont=(p.get('utm_content')||p.get('utm_campaign')||'').toLowerCase().replace(/[^a-z0-9_.-]/g,'').slice(0,30);
+  var ref=(document.referrer||'').toLowerCase(), cod=null, pago=/cpc|ppc|paid|pago|ads|anuncio/.test(med);
+  if(p.get('gclid')||p.get('gbraid')||p.get('wbraid')||(src==='google'&&pago)) cod='GO-AD';
+  else if(src==='instagram'||src==='ig') cod=pago?'IG-AD':med==='stories'?'IG-ST':med==='reels'?'IG-RL':med==='post'?'IG-PO':'IG-BIO';
+  else if(src==='facebook'||src==='fb') cod=pago?'FB-AD':'FB-OR';
+  else if(src==='youtube'||src==='yt') cod=med==='shorts'?'YT-SH':'YT-VD';
+  else if(src==='indicacao') cod='IND';
+  else if(src==='google') cod='GO-OR';
+  else if(!src&&ref&&ref.indexOf(location.hostname)<0){
+    if(/google\./.test(ref)) cod='GO-OR';
+    else if(/instagram\./.test(ref)) cod='IG-BIO';
+    else if(/facebook\.|fb\.com|fb\.me/.test(ref)) cod='FB-OR';
+    else if(/youtube\.|youtu\.be/.test(ref)) cod='YT-VD';
+  }
+  if(cod) guardar({c:cod,d:cont,t:Date.now()});
+  var o=ler();
+  var codigo=o?o.c:(MARCA==='RV'?'RV':'SITE');
+  var det=[o&&o.d, (MARCA==='RV'&&codigo!=='RV')?'rv':''].filter(Boolean).join('-');
+  var marca='(cód. '+codigo+(det?' '+det:'')+')';
+  var padrao=MARCA==='RV'?'Olá! Quero falar sobre a revitalização dos meus móveis.':'Olá WILLSU! Quero um orçamento.';
+  function ajustar(a){
+    try{
+      var u=new URL(a.href);
+      var t=u.searchParams.get('text')||padrao;
+      if(/\(c[óo]d\./i.test(t)) return;
+      u.searchParams.set('text',t+' '+marca);
+      a.href=u.toString();
+    }catch(e){}
+  }
+  function todos(){document.querySelectorAll('a[href*="wa.me/"],a[href*="api.whatsapp.com"]').forEach(ajustar);}
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',todos); else todos();
+})();
+</script>
 </body>
 </html>
